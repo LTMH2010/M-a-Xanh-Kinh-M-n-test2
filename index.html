@@ -73,7 +73,74 @@ function openCart(){document.getElementById("overlay").classList.add("show");ren
 function renderCart(){let ids=Object.keys(cart).filter(id=>cart[id]>0),items=document.getElementById("cartItems"),bottom=document.getElementById("cartBottom");if(!ids.length){items.innerHTML='<div class="empty">Giỏ hàng đang trống 🌿<br><small>Hãy chọn vài món quà từ đất nhé.</small></div>';bottom.innerHTML="";return}let total=0;items.innerHTML=ids.map(id=>{let p=products.find(x=>x.id==id),sub=p.price*cart[id];total+=sub;return `<div class="cartline"><div><b>${p.name}</b><small>${money(p.price)} / ${p.unit}</small><div class="qty"><button onclick="changeQty(${id},-1)">−</button>${cart[id]}<button onclick="changeQty(${id},1)">+</button></div></div><b>${money(sub)}</b></div>`}).join("");bottom.innerHTML=`<div class="total"><span>Tạm tính</span><span>${money(total)}</span></div><button class="btn checkout" onclick="openCheckout()">Tiến hành đặt hàng</button>`}
 function changeQty(id,n){cart[id]+=n;if(cart[id]<=0)delete cart[id];updateCount();renderCart()}
 function openCheckout(){if(!Object.keys(cart).length)return;document.getElementById("checkout").classList.add("show")}function closeCheckout(){document.getElementById("checkout").classList.remove("show")}
-function placeOrder(e){e.preventDefault();let name=document.getElementById("buyer").value;let total=products.reduce((s,p)=>s+p.price*(cart[p.id]||0),0);alert("Cảm ơn "+name+"! Đơn hàng mẫu trị giá "+money(total)+" đã được ghi nhận trên bản demo. Chưa có thanh toán hoặc gửi đơn đến cửa hàng.");cart={};updateCount();renderCart();closeCheckout();closeCart();e.target.reset()}
+async function placeOrder(e) {
+  e.preventDefault();
+
+  // Dán URL Web App Apps Script của bạn vào đây
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzJ2rp5RYOTHsYkMLcOu7Iz0K4vT5T0lpIz4_4Je52HDTCYn3WfNA7dprC8K58mLFP3/exec";
+
+  const button = e.submitter || e.target.querySelector('button[type="submit"]');
+
+  const selected = products.filter(p => (cart[p.id] || 0) > 0);
+
+  if (selected.length === 0) {
+    alert("Giỏ hàng đang trống!");
+    return;
+  }
+
+  const items = selected.map(p =>
+    `${p.name} x${cart[p.id]}`
+  ).join("; ");
+
+  const quantity = selected.reduce(
+    (sum, p) => sum + cart[p.id], 0
+  );
+
+  const total = selected.reduce(
+    (sum, p) => sum + p.price * cart[p.id], 0
+  );
+
+  const data = {
+    name: document.getElementById("buyer").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    items: items,
+    quantity: quantity,
+    total: total,
+    payment: "Thanh toán khi nhận hàng (COD)",
+    note: document.getElementById("note").value.trim()
+  };
+
+  if (!WEB_APP_URL.startsWith("https://script.google.com/")) {
+    alert("Bạn chưa điền đúng URL Apps Script!");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Đang gửi đơn...";
+
+  try {
+    await fetch(WEB_APP_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify(data)
+    });
+
+    alert(
+      "Đã gửi yêu cầu đặt hàng! " +
+      "Hãy kiểm tra Google Sheets để xác nhận đơn đã được lưu."
+    );
+
+  } catch (error) {
+    alert("Không gửi được đơn hàng. Hãy kiểm tra kết nối mạng và thử lại.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Gửi đơn hàng";
+  }
+}
 function sendContact(e){e.preventDefault();toast("Cảm ơn bạn! Đây là biểu mẫu minh họa, chưa gửi dữ liệu.");e.target.reset()}
 renderProducts();
 </script></body></html>
